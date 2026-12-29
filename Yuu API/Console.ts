@@ -48,7 +48,6 @@ function start() {
 
 registerStart(start2, 3);
 function start2() {
-  // Use user style
   menu = new Menu(new Vector3(0, -10, 0), Quaternion.one, 3_000, 1_500, DefaultMenuStyles.sleek.getLight());
 
   const consoleLayer = menu.createLayer('Console', false);

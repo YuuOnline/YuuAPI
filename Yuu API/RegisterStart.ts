@@ -6,6 +6,7 @@ const startPQ = new PriorityQueue<() => void>(true);
 
 // 1: Console.ts initializes a custom console
 // 2: UIInitializeData.ts initializes a parent Entity for all UI
+// 3: Keyboard.ts initializes the keyboard
 
 
 /**

@@ -65,6 +65,22 @@ type UIClearMode = 'Always' | 'Never' | 'Once';
  *  */
 type UITextAlignment = 'Left' | 'Center' | 'Right' | 'Fill';
 
+/**
+ * In Environment: the main source of light that affects the whole scene's environment. Default set to `Background`.
+ * - Background: light comes from whatever the `BackgroundMode` is set to (ie. sky (default), custom color, or clear color). Ambient light intensity will vary depending on the sky image's contents. Note: A sky must be set as background for this mode to be visible.
+ * - Disabled: does not use any ambient light contribution. Useful for purely indoor scenes.
+ * - Color: uses one constant color for ambient light, ignoring the background sky. Ambient light intensity will be the same on all sides, which may result in the scene's lighting looking more flat. Useful for indoor scenes where pitch black shadows may be too dark.
+ * - Sky: light comes from a specified sky image's, regardless of background mode. Note: If the background mode is already Sky, this mode behaves identically to Background.
+ *  */
+type EnvironmentAmbientLightSource = 'Background' | 'Disabled' | 'Color' | 'Sky';
+
+/**
+ * In Environment: the way in which the density and distribution of fog is created.
+ * - Exponential: uses a physical-based exponential fog model controlled primarily by density, where density determines the distance at which visibility decreases.
+ * - Depth: uses user-defined bounds where the fog begins and where it reaches its max intensity. This gives more precise control over where the fog is located and how/where visibility is affected.
+ *  */
+type EnvironmentFogMode = 'Exponential' | 'Depth';
+
 
 // declare namespace console {
 //   function log(msg: any): boolean;
@@ -135,13 +151,6 @@ declare namespace Godot {
      * @returns number id that can be used to unsubscribe, returns -1 if there is an error
      */
     onPhysicsUpdate: (func: (deltaTime: number) => void) => number;
-
-    /**
-     * Subscribe a function to receive keyboard input
-     * @param func to subscribe
-     * @returns number id that can be used to unsubscribe, returns -1 if there is an error
-     */
-    onKeyboardInput: (func: (input: string) => void) => number;
 
     /**
      * Subscribe a function to receive controller inputs
@@ -1559,51 +1568,118 @@ declare namespace Godot {
   }
 
 
-  const skyDome: {
+  const environment: {
+    // background: {
+    //   mode: {},
+    //   energyMultiplier: {},
+    // };
+
+    sky: {
+      material: {
+        set: {
+          procedural: (
+            topColorR: number, topColorG: number, topColorB: number, topColorA: number,
+            topHorizonColorR: number, topHorizonColorG: number, topHorizonColorB: number, topHorizonColorA: number,
+            topCurve: number,
+            bottomColorR: number, bottomColorG: number, bottomColorB: number, bottomColorA: number,
+            bottomHorizonColorR: number, bottomHorizonColorG: number, bottomHorizonColorB: number, bottomHorizonColorA: number,
+            bottomCurve: number,
+          ) => boolean;
+
+          /**
+           * Set the sky material cover image
+           * @param imageID to use
+           * @returns true if successful
+           */
+          coverImage: (imageID: number) => boolean;
+
+          // panorama: (
+          //   textureImageID: number, //is this all we need? Tapping into our image map and Ref<Texture2D>?
+          //   filteringIsEnabled: boolean,  //background texture filtering/ sampling - on is smooth, off is pixelated.
+          //   energyMultiplier: number,
+          // ) => boolean,
+        },
+      },
+      // rotation: {},
+      // energy: {},
+      // color: {},
+      // lightContribution: {},
+      // processMode: {},
+    };
+
     ambientLight: {
-      /**
-       * Color of the ambient light in the world.
-       */
-      baseColor: {
-        set: (r: number, g: number, b: number) => boolean;
-        get: () => ({ r: number, g: number, b: number } | undefined);
+      source: {
+        set: (ambientLightSource: EnvironmentAmbientLightSource) => boolean,
+        get: () => EnvironmentAmbientLightSource | undefined,
       },
-      /**
-       * Increase or decrease the brightness of the scene. Defaults to 1.
-       */
+
+      color: {
+        set: (r: number, g: number, b: number) => boolean,
+        get: () => { r: number, g: number, b: number } | undefined,
+      },
+
       energy: {
-        set: (value: number) => boolean;
-        get: () => (number | undefined);
-      },
-      /**
-       * Allows the sky color to cast colored light on the scene (from above and below).
-       * Values range from 0 (no contribution) to 1 (max contribution). Defaults to 0.
-       */
-      skyColorContribution: {
-        set: (value: number) => boolean;
-        get: () => (number | undefined);
+        set: (energyMultiplier: number) => boolean,
+        get: () => number | undefined,
       },
     };
-    skyMaterial: {
-      /**
-       * Updates the Procedural Sky Material, or creates one if it doesn't already exist. Undefined values are skipped.
-       * @param topColor Sky Color
-       * @param topHorizonColor Best to match bottomHorizonColor
-       * @param topCurve How sharply the top and horizon colors fade together
-       * @param bottomColor Ground Color
-       * @param bottomHorizonColor Best to match topHorizonColor
-       * @param bottomCurve How sharply the bottom and horizon colors fade together
-       * @returns boolean true if successful
-       */
-      setProceduralSkyMaterial: (
-        topColor: { r: number, g: number, b: number } | undefined,
-        topHorizonColor: { r: number, g: number, b: number } | undefined,
-        topCurve: number | undefined,
-        bottomColor: { r: number, g: number, b: number } | undefined,
-        bottomHorizonColor: { r: number, g: number, b: number } | undefined,
-        bottomCurve: number | undefined,
-      ) => boolean;
+
+    fog: {
+      isEnabled: {
+        set: (isEnabled: boolean) => boolean,
+      },
+      mode: {
+        set: (fogMode: EnvironmentFogMode) => boolean,
+        get: () => EnvironmentFogMode | undefined,
+
+        exponential: {
+          skyAffect: {
+            set: (skyAffectFactor: number) => boolean,
+            get: () => number | undefined,
+          }
+        },
+
+        depth: {
+          start: {  // its called "depth_begin" and "depth_end" in godot, but would it be more intuitive if it was "start" and "end"?
+            set: (dist: number) => boolean,
+            get: () => number | undefined,
+          },
+
+          end: {
+            set: (dist: number) => boolean,
+            get: () => number | undefined,
+          },
+        }
+      },
+      color: {
+        set: (r: number, g: number, b: number) => boolean,
+        get: () => { r: number, g: number, b: number } | undefined,
+      },
+      energy: {
+        set: (energyMultiplier: number) => boolean,
+        get: () => number | undefined,
+      },
+      // The height (y value) at which the height fog effect begins.
+      height: {
+        set: (heightM: number) => boolean,
+        get: () => number | undefined,
+      },
+      density: {
+        set: (density: number) => boolean,
+        get: () => number | undefined,
+      },
+
     };
+
+    // globalAdjustments: {
+    //   brightness: {},
+    //   contrast: {},
+    //   saturation: {},
+    //   colorCorrection: {},
+    //   toneMap: {},
+    //   exposure: {},
+    //   glow: {},
+    // },
   }
 
   const localPlayer: {
@@ -1712,26 +1788,9 @@ declare namespace Godot {
     },
   }
 
-  const keyboard: {
-    /**
-     * Shows the keyboard
-     * @param defaultText to start from, you can also use an empty string 
-     * @returns boolean true if successful
-    */
-    show: (defaultText: string) => boolean;
-
-    /**
-     * Hides the keyboard
-     * @returns boolean true if successful
-    */
-    hide: () => boolean;
-
-    // Need callback for when keyboard is closed
-
-    clipboard: {
-      set: (text: string) => boolean;
-      get: () => (string | undefined);
-    }
+  const clipboard: {
+    set: (text: string) => boolean;
+    get: () => (string | undefined);
   }
 
   const networking: {
@@ -1812,18 +1871,66 @@ declare namespace Godot {
     },
 
     http: {
-      getJSON: <T = unknown>(host: string, path: string) => T | undefined;
+      download: {
+        start: {
+          /**
+           * Start downloading a JSON Object
+           * @param host domain to download from
+           * @param path on the host domain to download from
+           * @returns id to track download and status, returns undefined if there is an error
+           */
+          json: (host: string, path: string) => number | undefined;
 
-      /**
-       * Download a zip from a url over http and save it to a folder with a given name
-       * Note: slow connections will time out after 10 seconds and fail
-       * @param hostURL domain to download from
-       * @param pathURL on the hostURLs domain to download from
-       * @param fileName to use without extension (ie. 'File_Name')
-       * @param folderPath to save the zip into
-       * @returns boolean true if successful
-       */
-      downloadZipToFolder: (hostURL: string, pathURL: string, fileName: string, folderPath: string) => boolean;
+          /**
+           * Download a zip from a url over http and save it to a folder with a given name
+           * @param hostURL domain to download from
+           * @param pathURL on the hostURLs domain to download from
+           * @param fileName to use without extension (ie. 'File_Name')
+           * @param folderPath to save the zip into
+           * @returns id to track download and status, returns undefined if there is an error
+           */
+          zip: (hostURL: string, pathURL: string, fileName: string, folderPath: string) => number | undefined;
+        },
+
+        status: {
+          /**
+           * Check the size of the incoming download
+           * @param id to check
+           * @returns number of bytes to download, or undefined if the server didn't send a size
+           */
+          totalBytes: (id: number) => number | undefined;
+
+          /**
+           * Get the number of bytes downloaded so far
+           * @param id to check
+           * @returns number of bytes downloaded so far, or undefined if the id doesn't exist.
+           */
+          bytesDownloaded: (id: number) => number | undefined;
+
+          /**
+           * Get the download status
+           * @param id to check
+           * @returns boolean true if completed downloading, false if still downloading, or undefined if the id doesn't exist.
+           */
+          isComplete: (id: number) => boolean | undefined;
+        },
+
+        finish: {
+          /**
+           * Get the JSON Object result.
+           * Note: this frees the download and can only be called once when completed.
+           * @returns JSON Object when finished, and undefined if still downloading or there is an error.
+           */
+          json: <T = unknown>(id: number) => T | undefined,
+
+          /**
+           * Check if the zip download is complete.
+           * Note: this frees the download and can only be called once when completed.
+           * @returns true when finished, and false if failed, or undefined if still downloading or a different error.
+           */
+          zip: (id: number) => boolean,
+        },
+      },
     },
   }
 
@@ -1845,5 +1952,8 @@ declare namespace Godot {
 
 
 declare namespace CppJS {
+  /**
+   * Note: if your VM is closed while running this function it can cause the app to crash.
+   */
   const transpileTSFolderToJSFolder: (baseDirPathToTranspile: 'user://worlds' | 'user://profile' | 'user://assets' | 'user://cache', subDirPathToTranspile: string, baseSaveToDirPath: 'user://worlds' | 'user://profile' | 'user://assets' | 'user://cache', subSaveToDirPath: string, progressWatcherFunction: undefined | ((progress: number) => void)) => Promise<undefined>;
 }

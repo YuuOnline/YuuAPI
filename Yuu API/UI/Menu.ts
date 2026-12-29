@@ -12,17 +12,21 @@ import { RayHit } from "../Raycast";
 import { PriorityQueue } from "../Basic Types/PriorityQueue";
 import { DrawUtils } from "./DrawUtils";
 import { arrayUtils } from "../ArrayUtils";
+import { PlayAudio } from "../Audio/PlayAudio";
+import { DefaultAudio } from "../Audio/DefaultAudio";
 
 
 export class Menu extends AtomicObject {
   readonly ui: UI;
   readonly entity: Entity;
   private style: MenuStyle;
-
+  
   private readonly allLayers = new Map<string, MenuLayer>();
   private readonly nonPageLayers: MenuLayer[] = [];
-
+  
   activePage: MenuPage | undefined;
+
+  playButtonTapSfx = true;
 
   /**
    * Create a menu
@@ -86,6 +90,10 @@ export class Menu extends AtomicObject {
 
       if (this.clickedLayer) {
         if (this.clickedLayer.click.isClickable) {
+          if (this.playButtonTapSfx) {
+            PlayAudio.atPos(DefaultAudio.filePaths.hgSFX.buttonTap, rayHit.pos, {});
+          }
+
           this.clickedLayer.click.onClick(rayHit);
         }
       }
