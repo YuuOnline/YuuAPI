@@ -236,7 +236,6 @@ export class Entity extends AtomicObject {
       Godot.node.destroy(this.nodeID);
 
       Entity.entityMap.delete(this.nodeID);
-      this.nodeID = undefined;
       this.type = undefined;
       this.childEntities = [];
       this.childNodeIDs = [];
@@ -250,6 +249,7 @@ export class Entity extends AtomicObject {
       entityData.rayClickMap.delete(this.nodeID ?? -1);
       arrayUtils.removeItemFromArray(entityData.paintableEntities, this.nodeID);
       arrayUtils.removeItemFromArray(entityData.uvEntities, this.nodeID);
+      this.nodeID = undefined;
     }
   }
 
@@ -1548,7 +1548,7 @@ export class Entity extends AtomicObject {
       }
     },
 
-    setHeldFunction: (func: (payload: RayHit) => void) => {
+    setHeldFunction: (func: (payload: RayHit, deltaTime: number, isOverEntity: boolean) => void) => {
       if (this.nodeID) {
         const data = entityData.rayClickMap.get(this.nodeID ?? -1);
 
@@ -1568,7 +1568,7 @@ export class Entity extends AtomicObject {
       }
     },
 
-    setReleaseFunction: (func: () => void) => {
+    setReleaseFunction: (func: (rayHit: RayHit) => void) => {
       if (this.nodeID) {
         const data = entityData.rayClickMap.get(this.nodeID ?? -1);
 

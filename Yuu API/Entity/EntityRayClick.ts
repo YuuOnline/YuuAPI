@@ -25,9 +25,9 @@ function start() {
 }
 
 function connectControllerEvents(buttonConnected: ControllerButtonPressed, rayProperties: RayPropertiesPerHand) {
-  Controller.subscribe(buttonConnected, 'Pressed', () => { callRayHitCallback(rayProperties, 'Clicked'); });
-  Controller.subscribe(buttonConnected, 'Update', () => { callRayHitCallback(rayProperties, 'Held'); });
-  Controller.subscribe(buttonConnected, 'Released', () => { callRayHitCallback(rayProperties, 'Released'); });
+  Controller.subscribe(buttonConnected, 'Pressed', (deltaTime) => { callRayHitCallback(rayProperties, 'Clicked', deltaTime, buttonConnected === 'rightTrigger'); });
+  Controller.subscribe(buttonConnected, 'Update', (deltaTime) => { callRayHitCallback(rayProperties, 'Held', deltaTime, buttonConnected === 'rightTrigger'); });
+  Controller.subscribe(buttonConnected, 'Released', (deltaTime) => { callRayHitCallback(rayProperties, 'Released', deltaTime, buttonConnected === 'rightTrigger'); });
 }
 
 function onUpdate(deltaTime: number) {
@@ -102,33 +102,28 @@ function perHandRayClick(rayProperties: RayPropertiesPerHand, pointer: Entity, p
   }
 }
 
-function callRayHitCallback(rayProperties: RayPropertiesPerHand, type: 'Clicked' | 'Held' | 'Released') {
+function callRayHitCallback(rayProperties: RayPropertiesPerHand, type: 'Clicked' | 'Held' | 'Released', deltaTime: number, isRightHand: boolean) {
+  if (rayProperties.rayHit) {
+    rayProperties.rayHit.hand = isRightHand ? 'Right' : 'Left';
+  }
+  
   if (type === 'Clicked') {
     rayProperties.isIndexPressed = true;
-    rayProperties.currentClickedEntity = undefined;
+    rayProperties.currentClickedEntity = rayProperties.currentEntity;
   }
 
-  if (rayProperties.currentEntity && rayProperties.rayHit) {
-    const payload = entityData.rayClickMap.get(rayProperties.currentEntity.nodeID ?? -1);
-
-    if (payload) {
-      if (type === 'Held') {
-        if (payload.heldFunction && rayProperties.currentClickedEntity === rayProperties.currentEntity) {
-          payload.heldFunction(rayProperties.rayHit);
-        }
-      }
-      else if (type === 'Clicked') {
-        rayProperties.currentClickedEntity = rayProperties.currentEntity;
-
-        if (payload.clickFunction) {
-          payload.clickFunction(rayProperties.rayHit);
-        }
-      }
-      else if (type === 'Released') {
-        if (payload.releaseFunction && rayProperties.currentClickedEntity === rayProperties.currentEntity) {
-          payload.releaseFunction(rayProperties.rayHit);
-        }
-      }
+  const clicked = rayProperties.currentClickedEntity;
+  const payload = entityData.rayClickMap.get(clicked?.nodeID ?? -1);
+  
+  if (clicked && payload && rayProperties.rayHit) {
+    if (type === 'Clicked') {
+      payload.clickFunction?.(rayProperties.rayHit);
+    }
+    else if (type === 'Held') {
+      payload.heldFunction?.(rayProperties.rayHit, deltaTime, clicked === rayProperties.currentEntity);
+    }
+    else if (type === 'Released') {
+      payload.releaseFunction?.(rayProperties.rayHit);
     }
   }
 

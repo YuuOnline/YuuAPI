@@ -11,18 +11,18 @@ export const Controller = {
 }
 
 
-const buttonSubscriptions = new Map<ControllerButtonPressed, Map<number, { type: ControllerEventType, func: () => void }>>();
+const buttonSubscriptions = new Map<ControllerButtonPressed, Map<number, { type: ControllerEventType, func: (deltaTime: number) => void }>>();
 
 let id = 0;
 
 /**
  * Subscribe a function
- * @param controller 
- * @param buttons 
+ * @param button
  * @param type 
+ * @param func to call, passes deltaTime of the current frame 
  * @returns number id to unsubscribe function
  */
-function subscribe(button: ControllerButtonPressed, type: ControllerEventType, func: () => void): number {
+function subscribe(button: ControllerButtonPressed, type: ControllerEventType, func: (deltaTime: number) => void): number {
   id++;
 
   let buttonSubscriptionsMap = buttonSubscriptions.get(button);
@@ -70,7 +70,7 @@ function start() {
 
 
 function onUpdate(deltaTime: number) {
-  callSubscriptions();
+  callSubscriptions(deltaTime);
 }
 
 
@@ -81,7 +81,7 @@ function onControllerInput(inputsPressed: ControllerButtonPressed[]) {
   buttonsPressed = inputsPressed;
 }
 
-function callSubscriptions() {
+function callSubscriptions(deltaTime: number) {
   buttonsPressed.forEach((buttonPressed) => {
     const subscriptionMap = buttonSubscriptions.get(buttonPressed);
   
@@ -99,19 +99,19 @@ function callSubscriptions() {
         }
   
         if (callFunc) {
-          payload.func();
+          payload.func(deltaTime);
         }
       });
     }
   });
   
-  callReleaseSubscriptions(buttonsPressed, buttonsPressedLast);
+  callReleaseSubscriptions(buttonsPressed, buttonsPressedLast, deltaTime);
   
   buttonsPressedLast = buttonsPressed;
   buttonsPressed = [];
 }
 
-function callReleaseSubscriptions(inputsPressed: ControllerButtonPressed[], lastPressed: ControllerButtonPressed[]) {
+function callReleaseSubscriptions(inputsPressed: ControllerButtonPressed[], lastPressed: ControllerButtonPressed[], deltaTime: number) {
   lastPressed.forEach((buttonPressed) => {
     if (!inputsPressed.includes(buttonPressed)) {
       const subscriptionMap = buttonSubscriptions.get(buttonPressed);
@@ -119,7 +119,7 @@ function callReleaseSubscriptions(inputsPressed: ControllerButtonPressed[], last
       if (subscriptionMap) {
         subscriptionMap.forEach((payload) => {
           if (payload.type === 'Released') {
-            payload.func();
+            payload.func(deltaTime);
           }
         });
       }

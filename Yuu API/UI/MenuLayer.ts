@@ -173,7 +173,7 @@ export class MenuLayer extends AtomicObject {
      * Note: to clear, just set the function to an empty function call, eg. `() => {}`
      * Note: isWithinBounds when false means the user moved the cursor out of the clickable area.
      */
-    onHeld: (rayHit: RayHit, isWithinBounds: boolean) => { },
+    onHeld: (rayHit: RayHit, isWithinBounds: boolean, deltaTime: number) => { },
   }
 }
 

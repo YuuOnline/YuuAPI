@@ -8,7 +8,7 @@ export type WhatCanTrigger = 'Entity' | 'Left Hand' | 'Right Hand' | 'Head' | 'B
 
 export const entityData = {
   triggerMap: new Map<number, { triggerRadius: number, yRadius: number | undefined, whatCanTrigger: WhatCanTrigger[], entityTags: string[], activeCount: number, onUpdateTriggeredFunction: undefined | ((onUpdatePayload: OnUpdatePayload) => void), occupiedTriggeredFunction: undefined | ((occupiedTriggerPayload: OccupiedTriggerPayload) => void), emptyTriggeredFunction: undefined | (() => void) }>(),
-  rayClickMap: new Map<number, { clickFunction: undefined | ((rayHit: RayHit) => void), heldFunction: undefined | ((rayHit: RayHit) => void), releaseFunction: undefined | ((rayHit: RayHit) => void) }>(),
+  rayClickMap: new Map<number, { clickFunction: undefined | ((rayHit: RayHit) => void), heldFunction: undefined | ((rayHit: RayHit, deltaTime: number, isOverEntity: boolean) => void), releaseFunction: undefined | ((rayHit: RayHit) => void) }>(),
   paintableEntities: [] as number[],
   uvEntities: [] as number[],
   triggerDetectableEntities: [] as number[],

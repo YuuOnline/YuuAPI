@@ -57,6 +57,7 @@ function to(from: Vector3, dest: Vector3, properties: Partial<RayProperties> = {
       distance: from.distanceTo(hitPos),
       entity: entity,
       uv: uv,
+      hand: undefined,
     };
   }
   else {
@@ -71,6 +72,7 @@ export type RayHit = {
   distance: number,
   entity: Entity | undefined,
   uv: Vector2 | undefined,
+  hand: undefined | 'Left' | 'Right',
 }
 
 export type RayProperties = { getEntity: boolean, getUVsFromMeshEntity: Entity | undefined }

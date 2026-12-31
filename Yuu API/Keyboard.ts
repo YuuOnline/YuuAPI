@@ -1,7 +1,10 @@
 import { Async } from "./Async";
+import { DefaultAudio } from "./Audio/DefaultAudio";
+import { PlayAudio } from "./Audio/PlayAudio";
 import { Quaternion } from "./Basic Types/Quaternion";
 import { Vector2 } from "./Basic Types/Vector2";
 import { Vector3 } from "./Basic Types/Vector3";
+import { Player } from "./Player";
 import { registerStart } from "./RegisterStart";
 import { DefaultMenuStyles } from "./UI/DefaultMenuStyles";
 import { Menu, MenuPage } from "./UI/Menu";
@@ -64,7 +67,7 @@ function initializeKeyboardMenu() {
   const width = 1024;
   const height = 400;
 
-  menu = new Menu(new Vector3(0, 1, -1), Quaternion.fromEuler(new Vector3(-45, 0, 0)), width, height, DefaultMenuStyles.sleek.getLight());
+  menu = new Menu(new Vector3(0, 1, -1), Quaternion.fromEuler(new Vector3(Math.PI * 0.25, 0, 0)), width, height, DefaultMenuStyles.sleek.getLight());
   page = menu.createPage();
 
   menu.setCloseButtonVisibility(false);
@@ -93,7 +96,7 @@ function initializeKeyboardMenu() {
         // Need to come back and adjust this if is shifted or caps lock
         // Or just update text values for all when pressing shift/caps
 
-        addKey(char, 25, (leftOffsetMultiplier + charIndex), rowIndex, 1, undefined, undefined);
+        addKey(char, 25, (leftOffsetMultiplier + charIndex), rowIndex, 1, undefined, undefined, shiftedCharsArray[charIndex]);
       });
     }
   });
@@ -111,23 +114,28 @@ function initializeKeyboardMenu() {
 
 let isCapsOn = false;
 let isShiftOn = false;
-const layerKeyMap = new Map<MenuLayer, { lower: string, upper: string }>();
+const layerKeyMap = new Map<MenuLayer, { lower: string, shifted: string }>();
 
-function addKey(char: string, fontSize: number, xUnits: number, row: number, xUnitWidth: number, topMargin: number | undefined, align: UITextAlignment | undefined) {
+function addKey(char: string, fontSize: number, xUnits: number, row: number, xUnitWidth: number, topMargin: number | undefined, align: UITextAlignment | undefined, shiftedChar: string = char) {
   const layer = page?.createLayer(char);
 
   if (layer) {
     layer.containers[0].isContainerDrawn = true;
     layer.containers[0].text = char;
-    layer.containers[0].styleOverrides = { shape: { roundness: 48 }, text: { fontSize: fontSize, topMargin: topMargin, alignment: align }, border: { width: 0 } };
+    layer.containers[0].styleOverrides = { shape: { roundness: 48 }, text: { fontSize: fontSize, topMargin: topMargin, alignment: align }, border: { width: 0 }, background: { lightingEffect: { spotlightIntensity: 0 } } };
     layer.containers[0].position = new Vector2(perButtonSpaceX * (0.9 + (xUnitWidth / 2) + xUnits), (perButtonSpaceY * (1.2 + row)));
     layer.containers[0].scale = new Vector2(buttonSizeX * xUnitWidth, buttonSizeY);
 
     layer.click.isClickable = true;
 
-    layerKeyMap.set(layer, { lower: char, upper: char.toUpperCase() });
+    layerKeyMap.set(layer, { lower: char, shifted: shiftedChar });
+
+    let timeElapsedSeconds = -0.5;
+    let canBeHeld = false;
 
     layer.click.onClick = (rayHit) => {
+      canBeHeld = true;
+
       if (char === '⬅') {
         updateKeyboardString('Backspace');
       }
@@ -136,6 +144,7 @@ function addKey(char: string, fontSize: number, xUnits: number, row: number, xUn
       }
       else if (char.toLowerCase() === '    caps') {
         isCapsOn = !isCapsOn;
+
         updateKeys();
       }
       else if (char.toLowerCase().indexOf('shift') >= 0) {
@@ -143,26 +152,82 @@ function addKey(char: string, fontSize: number, xUnits: number, row: number, xUn
         updateKeys();
       }
       else if (char.toLowerCase() === '    tab') {
-        // How to insert a tab, two spaces?
+        updateKeyboardString('Tab');
       }
       else {
         updateKeyboardString(layer.containers[0].text ?? '');
+
+        if (isShiftOn) {
+          isShiftOn = false;
+          updateKeys();
+        }
       }
 
-      layer.containers[0].styleOverrides.background = { alphaMultiplier: 2 };
-      layer.redraw();
+      if (layer.containers[0].styleOverrides.background) {
+        layer.containers[0].styleOverrides.background.alphaMultiplier = 2;
+      }
 
-      Async.setTimeout(() => {
-        layer.containers[0].styleOverrides.background = { alphaMultiplier: 1 };
-        layer.redraw();
-      }, 350);
+      layer.redraw();
+    };
+
+    layer.click.onHeld = (rayHit, isWithinBounds, deltaTime) => {
+      if (char === '⬅') {
+        if (canBeHeld && isWithinBounds) {
+          timeElapsedSeconds += deltaTime;
+          if (timeElapsedSeconds > 0.15) {
+            timeElapsedSeconds = 0;
+
+            if (Keyboard.keyboardEntry.length > 0) {
+              PlayAudio.atPos(DefaultAudio.filePaths.hgSFX.buttonTap, rayHit.pos, {});
+              updateKeyboardString('Backspace');
+            }
+          }
+        }
+      }
+
+      if (!isWithinBounds && canBeHeld === true) {
+        canBeHeld = false;
+        layer.click.onRelease(rayHit.uv ?? Vector2.zero, isWithinBounds);
+      }
+    };
+
+    layer.click.onRelease = (lastUv, isWithinBounds) => {
+      timeElapsedSeconds = -0.5;
+
+      let turnOffBackgroundHighlight = true;
+
+      if (isCapsOn && char.toLowerCase() === '    caps') {
+        turnOffBackgroundHighlight = false;
+      }
+      else if (isShiftOn && char.toLowerCase().indexOf('shift') >= 0) {
+        turnOffBackgroundHighlight = false;
+      }
+
+      if (turnOffBackgroundHighlight && layer.containers[0].styleOverrides.background) {
+        layer.containers[0].styleOverrides.background.alphaMultiplier = 1;
+      }
+
+      layer.redraw();
     };
   }
 }
 
 function updateKeys() {
   layerKeyMap.forEach((payload, layer) => {
-    layer.containers[0].text = (isCapsOn || isShiftOn) ? payload.upper : payload.lower;
+    let key = isShiftOn ? payload.shifted : payload.lower;
+
+    if (isCapsOn && (payload.lower === payload.shifted.toLowerCase())) {
+      key = payload.shifted;
+    }
+
+    layer.containers[0].text = key;
+
+    if (!isShiftOn && payload.lower.toLowerCase().indexOf('shift') >= 0) {
+      if (layer.containers[0].styleOverrides.background) {
+        layer.containers[0].styleOverrides.background.alphaMultiplier = 1;
+      }
+    }
+
     layer.redraw();
   });
 }
@@ -180,7 +245,29 @@ function show(defaultText: string = "", position: Vector3 | undefined = undefine
   isShown = true;
 
   Keyboard.keyboardEntry = defaultText;
-  // Move & Rotate Calculated If Undefined
+
+  if (menu) {
+    if (position === undefined || rotation === undefined) {
+      const playerPos = Player.head.position.get();
+      const playerForward = Player.forward.get();
+
+      if (playerPos && playerForward) {
+        const keyboardPos = playerPos.add(playerForward).add(new Vector3(0, -0.5, 0));
+
+        menu.entity.pos = keyboardPos;
+        menu.entity.rot = Quaternion.lookFromTo(keyboardPos, playerPos, Vector3.up);
+      }
+    }
+
+    if (position) {
+      menu.entity.pos = position;
+    }
+
+    if (rotation) {
+      menu.entity.rot = rotation;
+    }
+  }
+
   menu?.entity.visible.set(true);
   menu?.entity.collidable.set(true);
 
@@ -207,8 +294,12 @@ let asyncID = 0;
 function updateKeyboardString(input: string) {
   if (input === 'Backspace') {
     Keyboard.keyboardEntry = Keyboard.keyboardEntry.substring(0, Keyboard.keyboardEntry.length - 1);
-  } else if (input.length === 1) {
+  }
+  else if (input.length === 1) {
     Keyboard.keyboardEntry += input;
+  }
+  else if (input === 'Tab') {
+    Keyboard.keyboardEntry += '  ';
   }
 
   Async.clearTimer(asyncID);

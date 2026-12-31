@@ -20,10 +20,10 @@ export class Menu extends AtomicObject {
   readonly ui: UI;
   readonly entity: Entity;
   private style: MenuStyle;
-  
+
   private readonly allLayers = new Map<string, MenuLayer>();
   private readonly nonPageLayers: MenuLayer[] = [];
-  
+
   activePage: MenuPage | undefined;
 
   playButtonTapSfx = true;
@@ -46,8 +46,8 @@ export class Menu extends AtomicObject {
     this.entity.rayClick.initialize(true);
     // this.entity.rayClick.setHoverFunction((rayHit) => { this.onRayHover(rayHit); });
     this.entity.rayClick.setClickFunction((rayHit) => { this.onRayClick(rayHit); });
-    this.entity.rayClick.setHeldFunction((rayHit) => { this.onRayHeld(rayHit); });
-    this.entity.rayClick.setReleaseFunction(() => { this.onRayRelease(); });
+    this.entity.rayClick.setHeldFunction((rayHit, deltaTime, isOverEntity) => { this.onRayHeld(rayHit, deltaTime, isOverEntity); });
+    this.entity.rayClick.setReleaseFunction((rayHit) => { this.onRayRelease(rayHit); });
 
     this.ui = new UI(width, height);
     this.entity.mesh.ui.set(this.ui);
@@ -79,49 +79,57 @@ export class Menu extends AtomicObject {
 
   }
 
-  private clickedLayer: MenuLayer | undefined;
-  private lastUV: Vector2 | undefined;
-  private isLastUVWithinClickableArea = false;
+  private readonly presses = new Map<'Right' | 'Left', { clickedLayer: MenuLayer | undefined, lastUV: Vector2 | undefined, isLastUVWithinClickableArea: boolean }>();
 
   private onRayClick(rayHit: RayHit) {
     if (rayHit.uv) {
-      this.lastUV = rayHit.uv;
-      this.updateClickedLayer(rayHit.uv);
+      const clickedLayer = this.getClickedLayer(rayHit.uv);
 
-      if (this.clickedLayer) {
-        if (this.clickedLayer.click.isClickable) {
+      if (clickedLayer) {
+        if (rayHit.hand !== undefined) {
+          this.presses.set(rayHit.hand, { clickedLayer: clickedLayer, lastUV: rayHit.uv, isLastUVWithinClickableArea: true });
+        }
+
+        if (clickedLayer.click.isClickable) {
           if (this.playButtonTapSfx) {
             PlayAudio.atPos(DefaultAudio.filePaths.hgSFX.buttonTap, rayHit.pos, {});
           }
 
-          this.clickedLayer.click.onClick(rayHit);
+          clickedLayer.click.onClick(rayHit);
         }
       }
     }
   }
 
-  private onRayHeld(rayHit: RayHit) {
-    if (rayHit.uv && this.clickedLayer?.click.isClickable) {
-      const overThisLayer = this.getClickedLayer(rayHit.uv);
-      this.isLastUVWithinClickableArea = (overThisLayer === this.clickedLayer);
+  private onRayHeld(rayHit: RayHit, deltaTime: number, isOverEntity: boolean) {
+    if (rayHit.hand) {
+      const pressData = this.presses.get(rayHit.hand);
 
-      this.clickedLayer.click.onHeld(rayHit, this.isLastUVWithinClickableArea);
+      if (pressData?.clickedLayer?.click.isClickable) {
+        if (isOverEntity && rayHit.uv) {
+          pressData.lastUV = rayHit.uv;
+        }
+
+        pressData.isLastUVWithinClickableArea = (isOverEntity && (rayHit.uv !== undefined) && (rayHit.entity === this.entity) && (this.getClickedLayer(rayHit.uv) === pressData.clickedLayer));
+
+        pressData.clickedLayer.click.onHeld(rayHit, pressData.isLastUVWithinClickableArea, deltaTime);
+      }
     }
   }
 
-  private onRayRelease() {
-    if (this.lastUV && this.clickedLayer?.click.isClickable) {
-      this.clickedLayer.click.onRelease(this.lastUV, this.isLastUVWithinClickableArea);
-    }
-  }
+  private onRayRelease(rayHit: RayHit) {
+    if (rayHit.hand) {
+      const pressData = this.presses.get(rayHit.hand);
 
-  private updateClickedLayer(uv: Vector2) {
-    this.clickedLayer = this.getClickedLayer(uv);
+      if (pressData?.lastUV && pressData.clickedLayer?.click.isClickable) {
+        pressData.clickedLayer.click.onRelease(pressData.lastUV, pressData.isLastUVWithinClickableArea);
+      }
+
+      this.presses.delete(rayHit.hand);
+    }
   }
 
   private getClickedLayer(uv: Vector2): MenuLayer | undefined {
-    this.lastUV = uv;
-
     let layerClicked: MenuLayer | undefined;
 
     const layersPriorityQueue: PriorityQueue<MenuLayer> = new PriorityQueue<MenuLayer>(false);
@@ -238,9 +246,11 @@ export class Menu extends AtomicObject {
       arrayUtils.removeItemFromArray(page.layers, layer);
     });
 
-    if (this.clickedLayer === layer) {
-      this.clickedLayer = undefined;
-    }
+    this.presses.forEach((pressData) => {
+      if (pressData.clickedLayer === layer) {
+        pressData.clickedLayer = undefined;
+      }
+    });
   }
 
   /**
